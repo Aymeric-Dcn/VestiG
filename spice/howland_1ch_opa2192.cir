@@ -1,0 +1,56 @@
+* VestiG - improved Howland current source, 1 channel, with the TI OPAx192 model
+* Open in LTspice: File > Open, type "Netlists (*.cir)", then Run.
+* The model is read from opax192_model/OPAx192.LIB (path relative to this file).
+* It is not in the repository (TI licence): download "OPA192 PSpice model" from the TI product page
+* and unzip it into spice/opax192_model/.
+* TI subcircuit pin order: IN+ IN- VCC VEE OUT
+
+.lib opax192_model/OPAx192.LIB
+
+.param Rin=66.3k Rf=10.1k Rpos=10k Rsense=100
+.param Cf=100p                              ; compensation across R4: try 0, 47p, 100p, 220p
+.param Rskin=4.7k Cskin=100n Rseries=500    ; skin + electrodes (replace with bench measurements)
+.param Ccable=100p
+.param Rret=100                             ; return-current sense resistor of the phase 2 bench
+
+* --- supplies
+VCC vcc 0 18
+VEE vee 0 -18
+VREF ref 0 1.65
+
+* --- command: rest, step to +2.5 mA, step to -2.5 mA, back to 0
+VIN cmd 0 PWL(0 1.65 1m 1.65 1.01m 3.3 3m 3.3 3.01m 0 5m 0 5.01m 1.65 6m 1.65)
+
+* --- improved Howland bridge
+R1 cmd p {Rin}
+R2 p l {Rpos}
+R3 ref n {Rin}
+R4 n out {Rf}
+C4 n out {Cf}
+RS out l {Rsense}
+XU1 p n vcc vee out OPAx192
+
+* --- load: cable + active electrode -> skin -> return electrode -> RRET -> ground
+CCAB l 0 {Ccable}
+RSER l a {Rseries}
+RP a ret {Rskin}
+CP a ret {Cskin}
+RRET ret 0 {Rret}
+
+.tran 0 6m 0 0.2u
+.meas TRAN I_plus        AVG I(RSER) FROM 2m TO 2.9m
+.meas TRAN I_minus       AVG I(RSER) FROM 4m TO 4.9m
+.meas TRAN I_peak_rise   MAX I(RSER) FROM 1m TO 1.5m
+.meas TRAN V_out_max     MAX V(out)
+.meas TRAN V_out_min     MIN V(out)
+
+* Expected (Python model, one-pole op-amp): I_plus ~ +2.51 mA, I_minus ~ -2.51 mA, no significant overshoot.
+* Plot I(RSER) and V(out). Look for ringing right after 1 ms and 3 ms.
+*
+* Stability tests (keep ONE line active at a time):
+.step param Cskin list 10n 100n 1u
+.step param Ccable list 10p 100p 1n
+* .step param Cf list 0 47p 100p 220p
+* Compliance test (the current must drop beyond roughly 6.9 kOhm in total):
+.step param Rskin list 1k 4.7k 6.2k 10k
+.end
