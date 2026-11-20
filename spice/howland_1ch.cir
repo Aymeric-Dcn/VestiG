@@ -1,0 +1,51 @@
+* VestiG - improved Howland current source, 1 channel, behavioural op-amp (phase 1)
+* Open in LTspice (File > Open, type "Netlists") or run in ngspice.
+* Same values as the Python model (sim/howland_sim.py): +/-2.5 mA for VCMD = 0...3.3 V.
+* Op-amp: simple behavioural model (120 dB gain, GBW 10 MHz, output 0.3 V from the rails).
+*         For a realistic result use howland_1ch_opa2192.cir (TI macro-model).
+
+.param Rin=66.3k Rf=10.1k Rpos=10k Rsense=100
+.param Cf=100p      ; compensation across R4: try 0, 47p, 100p, 220p
+.param Rskin=4.7k Cskin=100n Rseries=500   ; skin + electrode model (to be measured on the bench)
+
+* --- supplies
+VCC vcc 0 18
+VEE vee 0 -18
+VREF ref 0 1.65
+
+* --- command: rest, step to +2.5 mA, then -2.5 mA, then back to 0
+VIN cmd 0 PWL(0 1.65 1m 1.65 1.01m 3.3 3m 3.3 3.01m 0 5m 0 5.01m 1.65 6m 1.65)
+
+* --- improved Howland bridge
+R1 cmd p {Rin}
+R2 p l {Rpos}
+R3 ref n {Rin}
+R4 n out {Rf}
+C4 n out {Cf}
+RS out l {Rsense}
+X1 p n out vcc vee OPAMP_SIMPLE
+
+* --- load: cable + active electrode -> skin -> return electrode
+CCAB l 0 100p
+RSER l a {Rseries}
+RP a 0 {Rskin}
+CP a 0 {Cskin}
+
+* --- behavioural op-amp: one pole, clipped at the rails
+.subckt OPAMP_SIMPLE inp inn out vcc vee
+G1 0 n1 inp inn 1m
+RG n1 0 1G
+CG n1 0 15.9p           ; pole at 10 Hz (1G x 15.9 pF) -> GBW ~ 10 MHz with a gain of 1e6
+B1 o1 0 V=min(max(V(n1), V(vee)+0.3), V(vcc)-0.3)
+RO o1 out 10
+.ends
+
+.tran 0 6m 0 0.5u
+.meas TRAN I_plus  AVG I(RSER) FROM 2m TO 2.9m
+.meas TRAN I_minus AVG I(RSER) FROM 4m TO 4.9m
+.meas TRAN V_out_max MAX V(out)
+
+* Look at: I(RSER) (skin current), V(out) (margin to the rails), overshoot and ringing at the steps.
+* Sweep Cf, Cskin and Rskin with .step to check stability, for example:
+* .step param Cskin list 10n 100n 1u
+.end
