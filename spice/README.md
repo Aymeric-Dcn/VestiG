@@ -24,3 +24,15 @@ Open a `.cir` file in LTspice (File → Open, file type *Netlists*) and press Ru
 SPICE error log (View → SPICE Error Log). Results files (`.raw`, `.log`) are not versioned.
 
 The bench uses the OPA2277PA (`*_opa2277.cir`); the OPA2192 files are for the PCB op-amp.
+
+## Results (LTspice 26.1.1, 26 Nov 2026)
+
+| Netlist | Result |
+| --- | --- |
+| `howland_1ch_opa2192.cir` (±18 V) | ±2.500…2.514 mA up to 6.8 kΩ total load, no overshoot for Cskin 10 nF–1 µF and Ccable 10 pF–1 nF. 10 kΩ skin: saturates at 1.67 mA (expected). |
+| `howland_1ch_opa2277.cir` (±15 V, 1 kΩ) | +2.514 / −2.514 mA, no overshoot, output ±4.3 V. |
+| `bench_chain_opa2277.cir` | I(RRET) +2.519 / −2.461 mA, ISENSE 0.663 / 2.614 V, VVL 1.374 / 1.926 V, trip at +3.12 / −3.11 mA, ISENSE stays within −0.29…3.57 V during a 5 mA fault. |
+
+The asymmetry of I(RRET) comes from RGI (12 kΩ): U2A's input network adds (V(isn) − VSENSE) / 12 kΩ to the current
+in RRET, i.e. about +7 µA / +49 µA. The load current itself is ±2.514 mA. It is a linear offset + gain error
+(about 1 %) on the measurement, removed by the firmware calibration (test plan step 2).
