@@ -2,7 +2,7 @@
 *   VMID divider + buffer (U1B) -> Howland (U1A) -> dummy load -> RRET
 *   -> current sense U2A (+ 10k / 1N4148 clamp) and load voltage U2B
 *   -> window comparator (LM393, behavioural open-collector) -> FAULT_N (10k pull-up, 1 uF)
-* Values = hardware/vestig_bench schematic. The relay and the latch are not modelled:
+* Values = hardware/vestig_bench schematic. Note: in SPICE "1M" is 1 milliohm, write 1Meg. The relay and the latch are not modelled:
 * this file checks the analog numbers (ISENSE, VVL, trip threshold).
 *
 * Timeline
@@ -55,10 +55,10 @@ D1 isense v33 1N4148
 D2 0 isense 1N4148
 
 * ---- load voltage (U2B)
-RGV loadp vln 1M
+RGV loadp vln 1Meg
 RFV vln vvlraw 100k
 RPV1 vmid vlp 100k
-RPV2 vlp 0 1M
+RPV2 vlp 0 1Meg
 XU2B vlp vln vcc vee vvlraw OPAx277
 RCV vvlraw vvl 10k
 D3 vvl v33 1N4148
