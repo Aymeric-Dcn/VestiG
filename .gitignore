@@ -37,3 +37,13 @@ docs/report/*.fls
 docs/report/*.out
 docs/report/*.toc
 docs/report/*.synctex.gz
+
+# Local helper scripts (kept on disk, not versioned). gen_kicad_bench.py OVERWRITES the KiCad sheets:
+# do not run it once the schematic has been edited in KiCad.
+hardware/gen_kicad_bench.py
+hardware/preview_sch.py
+hardware/phase2_bench_overview.*
+hardware/vestig_bench/netlist_check.txt
+sim/transient_check.py
+spice/read_ltspice_raw.py
+spice/relay_drive_check.py
