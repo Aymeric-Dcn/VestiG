@@ -199,8 +199,8 @@ command 0-3.3 V, op-amp gain 120 dB (datasheet minimum), output {HEADROOM} V fro
 ## Model limits
 
 Static (DC) model: it sees neither the op-amp stability on a capacitive load (skin ≈ R // C)
-nor the bandwidth. `transient_check.py` replays the netlist `spice/howland_1ch.cir`
-with a one-pole op-amp (GBW 10 MHz). A real op-amp has more poles: stability is confirmed
+nor the bandwidth. The transient behaviour is simulated in LTspice
+(`spice/howland_1ch.cir`, one-pole op-amp). A real op-amp has more poles: stability is confirmed
 in LTspice with the TI OPA2192 macro-model (`spice/howland_1ch_opa2192.cir`), then on the bench.
 
 ## Parts chosen for the breadboard bench

@@ -97,6 +97,8 @@ Independent ways to disconnect the output, none needing firmware: over-current l
 
 ## 9. Bench test plan
 
+Full step-by-step procedure with expected values and a table to fill in: [`phase2_test_procedure.md`](phase2_test_procedure.md). Summary:
+
 Dummy loads between LOAD+ and LOAD−: 1 kΩ, 4.7 kΩ, 10 kΩ, 4.7 kΩ ∥ 100 nF, open circuit, short circuit.
 
 1. Power-up: relay must stay open, red LED on, until RESET.
