@@ -239,6 +239,10 @@ class Sheet:
     def hl(self, name, x, y, shape, side):
         self.hls.append(dict(name=name, x=round(x, 2), y=round(y, 2), shape=shape, side=side, uuid=U()))
 
+    def ll(self, name, x, y, side):
+        """local net label (same name = same net, on this sheet only)"""
+        self.hls.append(dict(name=name, x=round(x, 2), y=round(y, 2), shape=None, side=side, uuid=U()))
+
     def note(self, text, x, y, size=1.27, bold=False):
         self.notes.append(dict(text=text.replace('"', "'"), x=x, y=y, size=size, bold=bold))
 
@@ -353,7 +357,7 @@ sf.add("U3", "LM393", "LM393P", 88.9, 76.2, unit=2)
 sf.w((50.8, 53.34), ("U3", "3")); sf.w((50.8, 73.66), ("U3", "6"))
 sf.w(("U3", "2"), (68.58, 48.26)); sf.hl("ISENSE", 68.58, 48.26, "input", "left")
 sf.w(("U3", "5"), (68.58, 78.74)); sf.hl("ISENSE", 68.58, 78.74, "input", "left")
-sf.w(("U3", "1"), (104.14, 50.8), (104.14, 76.2), ("U3", "7"))
+sf.w(("U3", "1"), (104.14, 50.8), (104.14, 76.2)); sf.w((104.14, 76.2), ("U3", "7"))
 sf.add("RPU1", "R_V", "10k", 111.76, 55.88); sf.pwp("+5V", "RPU1", "1")
 sf.add("CPU", "C_V", "1u", 119.38, 71.12); sf.pwp("GND", "CPU", "2")
 sf.add("U4", "74HCT00", "SN74HCT00N", 154.94, 64.77, unit=1)
@@ -382,7 +386,12 @@ sf.add("RPD", "R_V", "100k", 134.62, 114.3); sf.w((134.62, 107.95), ("RPD", "1")
 sf.w(("U4", "8"), (166.37, 106.68)); sf.w((166.37, 105.41), (166.37, 106.68)); sf.w((166.37, 106.68), (166.37, 107.95))
 sf.w((166.37, 105.41), ("U4", "12")); sf.w((166.37, 107.95), ("U4", "13"))
 sf.add("Q1", "2N7000", "2N7000", 203.2, 106.68)
-sf.w(("U4", "11"), ("Q1", "2")); sf.pwp("GND", "Q1", "1")
+sf.w(("U4", "11"), ("Q1", "2"))
+# Q2 in series with Q1, gate = FAULT_N: an over-current present right now opens the relay whatever the latch does
+sf.add("Q2", "2N7000", "2N7000", 203.2, 119.38)
+sf.w(("Q1", "1"), ("Q2", "3")); sf.pwp("GND", "Q2", "1")
+sf.w(("Q2", "2"), (190.5, 119.38)); sf.ll("FAULT_N", 190.5, 119.38, "left")
+sf.w((104.14, 76.2), (104.14, 86.36)); sf.ll("FAULT_N", 104.14, 86.36, "right")
 # relay coil, E-STOP, flyback diode, output-ON LED
 sf.add("SW2", "SW_NC", "E-STOP (NC)", 193.04, 78.74); sf.pwp("+5V", "SW2", "1")
 sf.add("K1", "REED_RELAY", "DIP05-1A72-12L", 205.74, 88.9, unit=1, side="left")
@@ -401,7 +410,8 @@ sf.note("HARDWARE SAFETY (independent of the firmware)", 25.4, 22.86, 2.0, True)
 sf.note("U3 window comparator: FAULT_N goes low when |I| > 3.1 mA (ISENSE < 0.44 V or > 2.86 V). Open-collector outputs, wired-OR.", 25.4, 27.94)
 sf.note("U4A/U4B latch: powers up FAULTED (CPU holds FAULT_N low at power-on). Only RESET re-arms it.", 25.4, 31.75)
 sf.note("DRIVE = OK AND ENABLE (U4C + U4D). Q1 drives the K1 coil (2-6). E-STOP (NC) cuts the coil supply directly.", 25.4, 35.56)
-sf.note("Check with a meter before wiring: K1 coil 2-6 = 500R, 1-14 = 0R, 7-8 = 0R. Q1 2N7000 pins: 1 = S, 2 = G, 3 = D.", 118.11, 127.0)
+sf.note("Q2 (gate = FAULT_N) in series with Q1: an over-current present now opens the relay even if RESET is held down.", 118.11, 139.7)
+sf.note("Check with a meter before wiring: K1 coil 2-6 = 500R, 1-14 = 0R, 7-8 = 0R. Q1/Q2 2N7000 pins: 1 = S, 2 = G, 3 = D.", 118.11, 135.89)
 sf.note("U3C / U4E: supply pins, decoupled by C11 and C12.", 25.4, 124.46)
 
 # ---------------------------------------------------------------------- MCU + DAC
@@ -494,7 +504,7 @@ EXPECTED = {
     "+15V": "U6.6 C1.1 C2.1 U1.8 U2.8 C7.1 C9.1",
     "-15V": "U6.4 C3.2 C4.2 U1.4 U2.4 C8.2 C10.2",
     "GND": "U6.2 U6.5 C1.2 C2.2 C3.1 C4.1 C5.2 J1.3 U5.12 U5.8 C6.2 RRET.2 RD2.2 C7.2 C8.1 C9.2 C10.1 RPI2.2 RPV2.2 D2.2 D4.2 "
-           "RT3.2 CPU.2 C11.2 C12.2 SW1.2 RPD.2 LED1.1 RF2.2 Q1.1 U3.4 U4.7",
+           "RT3.2 CPU.2 C11.2 C12.2 SW1.2 RPD.2 LED1.1 RF2.2 Q2.1 U3.4 U4.7",
     "SPI_SCK": "J1.4 U5.4", "SPI_MOSI": "J1.5 U5.5", "DAC_CS": "J1.6 U5.3",
     "VCMD": "U5.14 R1a.1", "VMID": "U1.7 U1.6 R3a.1 RPI1.1 RPV1.1", "VDIV": "RD1.2 RD2.1 U1.5",
     "R3_A": "R3a.2 R3b.1", "R3_B": "R3b.2 R3c.1", "N": "R3c.2 U1.2 R4a.1 C13.1", "R4MID": "R4a.2 R4b.1",
@@ -503,7 +513,7 @@ EXPECTED = {
     "ISN": "RGI.2 RFI.1 U2.2", "ISENSE_RAW": "RFI.2 U2.1 RCI.1", "ISP": "RPI1.2 RPI2.1 U2.3",
     "ISENSE": "RCI.2 D1.2 D2.1 J1.7 U3.2 U3.5",
     "VLN": "RGV.2 RFV.1 U2.6", "VVL_RAW": "RFV.2 U2.7 RCV.1", "VLP": "RPV1.2 RPV2.1 U2.5", "VVL": "RCV.2 D3.2 D4.1 J1.8",
-    "VTH_HI": "RT1.2 RT2.1 U3.3", "VTH_LO": "RT2.2 RT3.1 U3.6", "FAULT_N": "U3.1 U3.7 RPU1.2 CPU.1 U4.1",
+    "VTH_HI": "RT1.2 RT2.1 U3.3", "VTH_LO": "RT2.2 RT3.1 U3.6", "FAULT_N": "U3.1 U3.7 RPU1.2 CPU.1 U4.1 Q2.2", "Q1_S": "Q1.1 Q2.3",
     "FAULTED": "U4.3 U4.4 RLED1.1 RF1.1", "OK": "U4.6 U4.2 U4.9", "RESET_N": "RPU2.2 SW1.1 U4.5",
     "ENABLE": "J1.9 U4.10 RPD.1", "N3OUT": "U4.8 U4.12 U4.13", "DRIVE": "U4.11 Q1.2",
     "LED1_A": "RLED1.2 LED1.2", "FAULT_IN": "RF1.2 RF2.1 J1.10",
@@ -593,7 +603,7 @@ for sh in SHEETS:
         uf.u((f"pwr{i}", sh.key), ("PWR", w["net"]))
     for i, h in enumerate(sh.hls):
         extra.append(((f"lab{i}", sh.key), (h["x"], h["y"])))
-        uf.u((f"lab{i}", sh.key), ("HL", sh.key, h["name"]))
+        uf.u((f"lab{i}", sh.key), ("HL" if h["shape"] else "LL", sh.key, h["name"]))
     JUNCTIONS[sh.key] = sheet_geometry(sh.key, sh.wires, pin_pts, extra, set(sh.ncs))
 # root: sheet pins
 extra = []
@@ -602,7 +612,7 @@ for sh, x, y, w, h, pins in ROOT_SHEETS:
         pt = (x if side == "left" else round(x + w, 2), py)
         nid = (f"spin:{sh.key}:{name}",)
         extra.append((nid, pt)); uf.u(nid, ("HL", sh.key, name))
-    labels_in_sheet = {hh["name"] for hh in sh.hls}
+    labels_in_sheet = {hh["name"] for hh in sh.hls if hh["shape"]}
     if labels_in_sheet != {p[0] for p in pins}:
         ERR.append(f"root: sheet {sh.key} pins {sorted(p[0] for p in pins)} != labels {sorted(labels_in_sheet)}")
 JUNCTIONS["root"] = sheet_geometry("root", RW, {}, extra, set())
@@ -748,7 +758,10 @@ def write_sheet(sh):
                    f'  (pin "1" (uuid {U()}))\n  (instances (project "{PROJECT}" (path "{path}" (reference "{ref}") (unit 1)))))')
     for h in sh.hls:
         ang, j = (180, "right") if h["side"] == "left" else (0, "left")
-        out.append(f'(hierarchical_label "{h["name"]}" (shape {h["shape"]}) (at {h["x"]} {h["y"]} {ang}) {eff(justify=j)} (uuid {h["uuid"]}))')
+        if h["shape"]:
+            out.append(f'(hierarchical_label "{h["name"]}" (shape {h["shape"]}) (at {h["x"]} {h["y"]} {ang}) {eff(justify=j)} (uuid {h["uuid"]}))')
+        else:
+            out.append(f'(label "{h["name"]}" (at {h["x"]} {h["y"]} {ang}) {eff(justify=j)} (uuid {h["uuid"]}))')
     for p in sh.ncs:
         out.append(f'(no_connect (at {p[0]} {p[1]}) (uuid {U()}))')
     for a, b in sh.wires:

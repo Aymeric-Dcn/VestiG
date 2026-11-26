@@ -152,7 +152,8 @@ U4 74HCT00 (DIP-14): pin 14 → +5V, pin 7 → GND, 100 nF to GND (C12).
 | RLED1 1 kΩ + LED1 red | FAULTED → RLED1 → LED1 anode, cathode → GND |
 | RF1 10 kΩ / RF2 18 kΩ | FAULTED → RF1 → FAULT_IN → RF2 → GND |
 | FAULT_IN | → NUCLEO PA8 (D7) |
-| Q1 2N7000 | pin 2 gate = DRIVE, pin 1 source = GND, pin 3 drain = COIL_LO (onsemi TO-92; check with the meter diode test) |
+| Q1 2N7000 | pin 2 gate = DRIVE, pin 1 source = Q1_S, pin 3 drain = COIL_LO (onsemi TO-92; check with the meter diode test) |
+| Q2 2N7000 | pin 2 gate = FAULT_N, pin 1 source = GND, pin 3 drain = Q1_S. In series with Q1: an over-current present now opens the relay even if RESET is held down |
 | SW2 E-STOP (NC) | +5V → COIL_HI |
 | K1 coil | pin 2 → COIL_HI, pin 6 → COIL_LO (no internal diode on the -12L: no polarity). Check 2–6 ≈ 500 Ω with a meter first |
 | D5 1N4148 | anode COIL_LO, cathode COIL_HI |

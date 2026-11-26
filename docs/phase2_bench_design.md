@@ -68,11 +68,12 @@ Simulated (`sim/howland_sim.py`): error < 0.45 % (99th percentile, 0.1 % parts),
 - SR latch from two NAND gates: N1 = NAND(FAULT_N, N2), N2 = NAND(RESET_N, N1). N2 = **OK**.
 - **Safe power-up:** FAULT_N has 10 kΩ to 5 V and 1 µF to GND, so it starts low → the latch powers up FAULTED. Output stays open until the RESET button is pressed.
 - N3 = NAND(OK, ENABLE), N4 = NAND(N3, N3) → OK **AND** ENABLE. 74HCT accepts the 3.3 V ENABLE from the MCU (TTL thresholds). ENABLE has a 100 kΩ pull-down, so an MCU in reset releases the relay.
-- N4 drives Q1 (2N7000). Coil path: 5 V → E-STOP button (normally closed) → K1 coil (500 Ω) → Q1 → GND. 1N4148 flyback diode across the coil.
+- N4 drives Q1 (2N7000). Coil path: 5 V → E-STOP button (normally closed) → K1 coil (500 Ω) → Q1 → Q2 → GND. 1N4148 flyback diode across the coil.
+- Q2 (2N7000, gate = FAULT_N) is in series with Q1. A NAND latch with both inputs low (RESET held down during an over-current) puts both outputs high, which would let OK close the relay. Q2 opens the coil path whenever an over-current is present, whatever the latch does.
 - Status: red LED (1 kΩ) on N1 = FAULTED, green LED (330 Ω) across the coil = output connected.
 - MCU reads N1 on FAULT_IN (PA8) through a 10 k / 18 k divider (5 V → 3.2 V).
 
-Three independent ways to disconnect the output, none needing firmware: over-current latch, E-STOP, and loss of ENABLE (MCU reset or crash with the pin floating low).
+Independent ways to disconnect the output, none needing firmware: over-current latch, over-current directly through Q2, E-STOP, and loss of ENABLE (MCU reset or crash with the pin floating low).
 
 ## 7. NUCLEO-F072RB pin map
 
@@ -101,7 +102,7 @@ Dummy loads between LOAD+ and LOAD−: 1 kΩ, 4.7 kΩ, 10 kΩ, 4.7 kΩ ∥ 100 n
 1. Power-up: relay must stay open, red LED on, until RESET.
 2. Accuracy: sweep the DAC code, measure I with a multimeter in series and with ADC0; target ±1 % after calibration.
 3. Compliance: confirm full current on 4.7 kΩ and the expected drop on 10 kΩ.
-4. Trip: command 2.5 mA, then simulate a fault by pulling VISENSE beyond the window with a test resistor; relay must open and stay open until RESET.
+4. Trip: command 2.5 mA, then simulate a fault by pulling VISENSE beyond the window with a test resistor; relay must open and stay open until RESET. Repeat while holding RESET down: the relay must stay open (Q2).
 5. Op-amp fault: short U1A output towards +15 V through 1 kΩ with a 1 kΩ load; relay must open.
 6. E-STOP and ENABLE: each must open the relay with firmware still commanding current.
 7. Firmware watchdog: stop sending frames; current ramps to zero within 200 ms.
