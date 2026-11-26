@@ -1,0 +1,52 @@
+* VestiG - phase 2 bench - K1 relay drive check (LTspice)
+* K1 = Standex-Meder DIP05-1A72-12L. No vendor SPICE model exists:
+* this is a behavioral model built from the datasheet ratings.
+*   coil 500 R, 5 V nominal (10 mA), must-operate 3.5 V (7 mA)
+*   drop-out NOT in the distributor data -> assumed 0.75 V (1.5 mA), check on the bench
+*   coil inductance NOT given -> stepped 1 / 5 / 20 mH
+*   mechanical operate/release time (<= 0.5 ms / 0.1 ms) is NOT modelled
+*
+* Pins as in the KiCad schematic: coil 2 = COIL_HI, 6 = COIL_LO ; contact 1 = L, 7 = LOAD+
+*
+* Timeline: DRIVE high 1-5 ms (normal on/off), high again from 6 ms,
+*           E-STOP pressed (opens) at 8 ms while DRIVE is still high.
+
+.param Lcoil=5m
+.step param Lcoil list 1m 5m 20m
+
+V5     5V      0  5
+* E-STOP (NC) in series with the coil, opens at 8 ms
+SESTOP 5V COIL_HI estop 0 SWE
+VESTOP estop 0 PWL(0 1 8m 1 8.001m 0)
+.model SWE SW(Ron=0.05 Roff=1e9 Vt=0.5 Vh=0.1)
+
+* K1 coil (pins 2-6) + current probe
+LK1    COIL_HI k1a   {Lcoil}
+RK1    k1a     k1b   500
+VIK1   k1b     COIL_LO 0
+* D5 flyback, cathode on COIL_HI
+D5     COIL_LO COIL_HI 1N4148
+
+* Q1 2N7000: D = COIL_LO, G = DRV, S = GND (gate from 74HCT00 output)
+M1     COIL_LO DRV 0 0 2N7000
+RGATE  DRIVE   DRV   100
+RGPD   DRV     0     100k
+VDRIVE DRIVE   0  PULSE(0 5 1m 20n 20n 4m 5m)
+
+* K1 contact (pins 1-7), current-controlled with hysteresis:
+* closes above 7 mA (It+Ih), opens below 1.5 mA (It-Ih)
+WK1    L LOAD+ VIK1 SWK1
+.model SWK1 CSW(It=4.25m Ih=2.75m Ron=0.15 Roff=1e12)
+
+* Stand-in for the current source: 5 V / 1k, dummy load 4.7k
+VSRC   SRC 0 5
+RSRC   SRC L 1k
+RLOAD  LOAD+ 0 4.7k
+
+.tran 0 11m 0 1u
+.meas tran Icoil_on  FIND I(VIK1) AT=4.9m
+.meas tran Vd_peak   MAX  V(COIL_LO) FROM=5m TO=5.5m
+.meas tran t_open    WHEN V(LOAD+)=0.5 FALL=1
+.meas tran t_estop   WHEN V(LOAD+)=0.5 FALL=2
+.backanno
+.end
