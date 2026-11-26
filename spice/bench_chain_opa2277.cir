@@ -1,0 +1,98 @@
+* VestiG - phase 2 bench, full analog chain with the TI OPAx277 model
+*   VMID divider + buffer (U1B) -> Howland (U1A) -> dummy load -> RRET
+*   -> current sense U2A (+ 10k / 1N4148 clamp) and load voltage U2B
+*   -> window comparator (LM393, behavioural open-collector) -> FAULT_N (10k pull-up, 1 uF)
+* Values = hardware/vestig_bench schematic. The relay and the latch are not modelled:
+* this file checks the analog numbers (ISENSE, VVL, trip threshold).
+*
+* Timeline
+*   0-2 ms   : VCMD = 3.3 V  -> +2.51 mA
+*   2-4 ms   : VCMD = 0 V    -> -2.51 mA
+*   4-10 ms  : VCMD = 1.65 V, an extra current injected into RRET ramps 0 -> +5 mA (fault)
+*   10-22 ms : injection off, FAULT_N recovers (10 ms RC)
+*   22-28 ms : injection ramps 0 -> -5 mA (fault the other way)
+* Model: spice/opa2277_model/OPAx277.LIB (see howland_1ch_opa2277.cir)
+
+.lib opa2277_model/OPAx277.LIB
+
+VCC vcc 0 15
+VEE vee 0 -15
+V33 v33 0 3.3
+V5  v5  0 5
+
+* ---- VMID = 3V3 / 2, buffered (U1B)
+RD1 v33 vdiv 10k
+RD2 vdiv 0 10k
+XU1B vdiv vmid vcc vee vmid OPAx277
+
+* ---- command (MCP4922 output)
+VCMD vcmd 0 PWL(0 3.3 2m 3.3 2.01m 0 4m 0 4.01m 1.65 30m 1.65)
+
+* ---- improved Howland (U1A)
+R1 vcmd p 66.3k
+R2 p l 10k
+R3 vmid n 66.3k
+R4 n hout 10.1k
+C13 n hout 100p
+RS hout l 100
+XU1A p n vcc vee hout OPAx277
+
+* ---- relay contact closed, dummy load 1k, return through RRET
+RK1 l loadp 0.15
+RLOAD loadp vsense 1k
+RRET vsense 0 100
+* fault injection straight into RRET (models a current that the Howland does not control)
+IINJ 0 vsense PWL(0 0 4m 0 10m 5m 10.01m 0 22m 0 28m -5m 30m -5m)
+
+* ---- current sense (U2A)
+RGI vsense isn 12k
+RFI isn israw 47k
+RPI1 vmid isp 47k
+RPI2 isp 0 12k
+XU2A isp isn vcc vee israw OPAx277
+RCI israw isense 10k
+D1 isense v33 1N4148
+D2 0 isense 1N4148
+
+* ---- load voltage (U2B)
+RGV loadp vln 1M
+RFV vln vvlraw 100k
+RPV1 vmid vlp 100k
+RPV2 vlp 0 1M
+XU2B vlp vln vcc vee vvlraw OPAx277
+RCV vvlraw vvl 10k
+D3 vvl v33 1N4148
+D4 0 vvl 1N4148
+
+* ---- window comparator (U3, open collector) + FAULT_N network
+RT1 v33 vthhi 1.5k
+RT2 vthhi vthlo 8.2k
+RT3 vthlo 0 1.5k
+S1 faultn 0 isense vthhi SWC
+S2 faultn 0 vthlo isense SWC
+.model SWC SW(Ron=50 Roff=1G Vt=0 Vh=1m)
+RPU1 v5 faultn 10k
+CPU faultn 0 1u IC=5
+
+.model 1N4148 D(Is=2.52n Rs=0.568 N=1.752 Cjo=4p M=0.4 tt=20n Iave=200m Vpk=75)
+
+.tran 0 30m 0 2u UIC
+.meas TRAN Ipos_RRET   AVG I(RRET)  FROM 1.5m TO 1.9m
+.meas TRAN ISENSE_pos  AVG V(isense) FROM 1.5m TO 1.9m
+.meas TRAN VVL_pos     AVG V(vvl)    FROM 1.5m TO 1.9m
+.meas TRAN Ineg_RRET   AVG I(RRET)  FROM 3.5m TO 3.9m
+.meas TRAN ISENSE_neg  AVG V(isense) FROM 3.5m TO 3.9m
+.meas TRAN VVL_neg     AVG V(vvl)    FROM 3.5m TO 3.9m
+.meas TRAN t_trip_pos  WHEN V(faultn)=2.5 FALL=1
+.meas TRAN I_trip_pos  FIND I(RRET) AT=t_trip_pos
+.meas TRAN t_trip_neg  WHEN V(faultn)=2.5 FALL=2
+.meas TRAN I_trip_neg  FIND I(RRET) AT=t_trip_neg
+.meas TRAN ISENSE_max  MAX V(isense)
+.meas TRAN ISENSE_min  MIN V(isense)
+
+* Expected (hand calculation):
+*   Ipos_RRET ~ +2.51 mA, ISENSE_pos ~ 0.67 V, VVL_pos ~ 1.65 - 0.1 x 2.76 V ~ 1.37 V
+*   Ineg_RRET ~ -2.51 mA, ISENSE_neg ~ 2.63 V, VVL_neg ~ 1.93 V
+*   I_trip_pos ~ +3.1 mA, I_trip_neg ~ -3.1 mA
+*   ISENSE stays between about -0.6 V and 3.9 V (clamps) even at 5 mA.
+.end

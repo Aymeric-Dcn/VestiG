@@ -1,0 +1,49 @@
+* VestiG - improved Howland current source, 1 channel, with the TI OPAx277 model (bench op-amp)
+* Same as howland_1ch_opa2192.cir, but with the OPA2277 actually used on the breadboard and the
+* +/-15 V of the TMA 0515D. Open in LTspice: File > Open, type "Netlists (*.cir)", then Run.
+* Model: download "OPA277 PSpice model" (sbom063) from the TI product page and unzip it into
+* spice/opa2277_model/ (not in the repository, TI licence). Pin order: IN+ IN- VCC VEE OUT
+
+.lib opa2277_model/OPAx277.LIB
+
+.param Rin=66.3k Rf=10.1k Rpos=10k Rsense=100
+.param Cf=100p                              ; C13 across R4
+.param Rskin=1k Cskin=100n Rseries=500      ; dummy load / skin model
+.param Ccable=100p
+.param Rret=100
+
+VCC vcc 0 15
+VEE vee 0 -15
+VREF ref 0 1.65
+
+* command: rest, step to +2.5 mA, step to -2.5 mA, back to 0
+VIN cmd 0 PWL(0 1.65 1m 1.65 1.01m 3.3 3m 3.3 3.01m 0 5m 0 5.01m 1.65 6m 1.65)
+
+R1 cmd p {Rin}
+R2 p l {Rpos}
+R3 ref n {Rin}
+R4 n out {Rf}
+C4 n out {Cf}
+RS out l {Rsense}
+XU1 p n vcc vee out OPAx277
+
+CCAB l 0 {Ccable}
+RSER l a {Rseries}
+RP a ret {Rskin}
+CP a ret {Cskin}
+RRET ret 0 {Rret}
+
+.tran 0 6m 0 0.2u
+.meas TRAN I_plus        AVG I(RSER) FROM 2m TO 2.9m
+.meas TRAN I_minus       AVG I(RSER) FROM 4m TO 4.9m
+.meas TRAN I_peak_rise   MAX I(RSER) FROM 1m TO 1.5m
+.meas TRAN V_out_max     MAX V(out)
+.meas TRAN V_out_min     MIN V(out)
+
+* Expected: I_plus ~ +2.51 mA and I_minus ~ -2.51 mA up to ~5.3 kOhm of total load
+* (Rseries + Rskin + Rret), then the current drops (OPA2277 output ~1.5 V from the rails).
+* Stability on capacitive loads:
+.step param Cskin list 10n 100n 1u
+* Compliance (comment the line above, uncomment this one):
+* .step param Rskin list 1k 2.2k 4.7k 6.8k
+.end

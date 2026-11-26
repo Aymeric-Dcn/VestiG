@@ -12,6 +12,7 @@ spice/*.png
 
 # Third-party files that cannot be redistributed: download them (see docs/links.md)
 spice/opax192_model/
+spice/opa2277_model/
 docs/references/
 
 # Private notes
